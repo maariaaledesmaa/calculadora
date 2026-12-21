@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Calculadora</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Calculadora">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  --bg:#000000; --dig:#333333; --fn:#5e5e5e; --org:#ff9302; --wht:#fdfdfd; --org-dk:#d59940; --org-pr:#fff3d6;
+  --orange:#ff9302;
+  --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+  --pad:4.1vw; --gap:2.1vw;
+  --btn:min(calc((100vw - 2*var(--pad) - 3*var(--gap))/4), calc((100vh - 240px - var(--sat) - var(--sab))/5.1));
+  --font:-apple-system,"SF Pro Display","SF Pro Text",BlinkMacSystemFont,system-ui,"Helvetica Neue",Arial,sans-serif;
+}
+@supports (height:100dvh){
+  :root{--btn:min(calc((100vw - 2*var(--pad) - 3*var(--gap))/4), calc((100dvh - 240px - var(--sat) - var(--sab))/5.1));}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;background:#000;color:#fff;font-family:var(--font);overflow:hidden;overscroll-behavior:none;touch-action:manipulation;position:fixed;width:100%}
+button{font-family:inherit;border:0;padding:0;margin:0;color:inherit;background:none;outline:none}
+#app{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:var(--sat);padding-bottom:calc(var(--sab) + 28px)}
+#top{height:44px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 var(--pad)}
+.tbtn{width:44px;height:44px;border-radius:50%;display:block;position:relative;background:#121212;border:1px solid rgba(255,255,255,.12);color:var(--wht);transition:background .25s,color .25s,border-color .25s}
+.tbtn svg{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+#hist.inv{background:var(--wht);color:#000;border-color:var(--wht)}
+#disp{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;padding:0 var(--pad) 13px;overflow:hidden}
+#expr{font-size:calc(var(--btn)*.33);color:#8e8e93;min-height:calc(var(--btn)*.42);line-height:1.25;white-space:nowrap;max-width:100%;width:100%;overflow:hidden;display:flex;justify-content:flex-end;font-weight:400}
+#res{max-width:100%;white-space:nowrap;font-weight:300;line-height:1;color:var(--wht)}
+#pad{width:calc(4*var(--btn) + 3*var(--gap));margin:0 auto;display:grid;grid-template-columns:repeat(4,var(--btn));grid-auto-rows:var(--btn);gap:var(--gap);flex:none}
+.k{position:relative;width:var(--btn);height:var(--btn);border-radius:50%;font-size:calc(var(--btn)*.43);line-height:1;font-weight:400;display:flex;align-items:center;justify-content:center;color:var(--wht);background-color:var(--dig);border:1px solid rgba(255,255,255,.23);transition:background-color .35s ease,color .35s ease;touch-action:manipulation}
+.k.f{background-color:var(--fn)}
+.k.o{background-color:var(--org);border-color:rgba(255,255,255,.34);box-shadow:inset 0 -2px 3px -1px var(--org-dk)}
+.k.o.on{background-color:var(--wht);border-color:var(--wht);box-shadow:none;color:var(--org)}
+.k.dn{transition:none;background-color:var(--fn)}
+.k.f.dn{background-color:#8e8e8e}
+.k.o.dn{background-color:var(--org-pr)}
+.k.o.on.dn{background-color:#e4e4e4}
+.k svg{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+.sheet{position:fixed;inset:0;background:#000;display:none;z-index:50;font-family:var(--font)}
+.sheet.show{display:block}
+/* timers */
+#timers{z-index:80;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px);flex-direction:column}
+#timers.show{display:flex}
+#tinfo{text-align:center;color:#8e8e93;font-size:16px;line-height:1.5;margin-bottom:14px}
+#tinfo b{color:#fff;font-weight:600;font-size:22px}
+.tcard{flex:1;border-radius:22px;background:#1c1c1e;display:flex;flex-direction:column;align-items:center;justify-content:center;margin-bottom:14px;transition:background .3s}
+.tcard .l{font-size:15px;letter-spacing:.12em;color:#8e8e93;font-weight:600}
+.tcard .v{font-size:min(22vw,110px);font-weight:200;font-variant-numeric:tabular-nums;margin-top:6px}
+.tcard .v small{font-size:.32em;font-weight:400;color:#8e8e93;margin-left:6px}
+.tcard.s0 .v{color:#0a84ff}.tcard.s1 .v{color:#30d158}.tcard.s2 .v{color:#ff453a}
+#thint{text-align:center;color:#555;font-size:14px}
+/* settings */
+.pg{background:#000;overflow-y:auto;-webkit-overflow-scrolling:touch}
+#guide{z-index:58}
+.pg .bar{position:sticky;top:0;background:rgba(0,0,0,.9);backdrop-filter:blur(20px);display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 14px) 18px 12px;z-index:2}
+#settings h1{font-size:34px;margin:0;padding:6px 20px 14px;font-weight:700}
+#settings .bar b{font-size:17px;font-weight:600}
+#settings .bar button{color:var(--orange);font-size:17px;font-weight:600;padding:6px}
+.grp{background:#1c1c1e;border-radius:12px;margin:0 16px 22px;overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;min-height:48px;border-bottom:.5px solid #38383a;font-size:17px;gap:12px}
+.row:last-child{border-bottom:0}
+.row .sub{font-size:13px;color:#8e8e93;margin-top:2px;line-height:1.3}
+.row input[type=number]{width:84px;background:#2c2c2e;border:0;border-radius:8px;color:#fff;font-size:17px;padding:8px 10px;text-align:right;font-family:var(--font);-webkit-user-select:text;user-select:text}
+.note{margin:-12px 30px 22px;font-size:13px;color:#8e8e93;line-height:1.4}
+.sw{position:relative;width:51px;height:31px;flex:none}
+.sw input{display:none}
+.sw i{position:absolute;inset:0;border-radius:16px;background:#39393d;transition:.25s}
+.sw i:after{content:"";position:absolute;width:27px;height:27px;border-radius:50%;background:#fff;left:2px;top:2px;transition:.25s;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.sw input:checked+i{background:#30d158}
+.sw input:checked+i:after{left:22px}
+.pv{font-variant-numeric:tabular-nums;font-size:15px;color:#fff;text-align:right}
+.btnrow{color:var(--orange);justify-content:center;cursor:pointer}
+.link{cursor:pointer}.chev{color:#8e8e93;font-size:26px;line-height:1}
+.row .k2{font-size:13px;color:#8e8e93}
+/* guía */
+#gbody{padding:4px 16px 60px;max-width:640px;margin:0 auto;color:#e5e5ea;font-size:16.5px;line-height:1.5}
+.g-hero{background:linear-gradient(145deg,#ff9302 0%,#c4620a 100%);border-radius:22px;padding:22px 20px 20px;margin:6px 0 14px;color:#fff;box-shadow:0 10px 30px rgba(255,147,2,.18)}
+.g-kicker{font-size:12px;letter-spacing:.16em;font-weight:700;opacity:.85}
+.g-hero h2{font-size:28px;line-height:1.15;margin:6px 0 8px;font-weight:700}
+.g-hero p{margin:0;font-size:15.5px;opacity:.95}
+.g-note{background:#1c1c1e;border-radius:14px;padding:12px 14px;font-size:14px;color:#a1a1a6;margin-bottom:6px}
+#gbody h3{display:flex;align-items:center;gap:10px;font-size:21px;margin:30px 0 10px;color:#fff;font-weight:700}
+#gbody h3 i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--orange);color:#000;font-size:15px;display:flex;align-items:center;justify-content:center;flex:none;font-weight:700}
+#gbody p{margin:0 0 12px}
+.dv{color:var(--orange);font-weight:700;white-space:nowrap}
+.g-formula{background:#1c1c1e;border-radius:16px;padding:16px;text-align:center;margin:12px 0;border:1px solid #2c2c2e}
+.g-formula .f{font-size:30px;font-weight:600;letter-spacing:.02em;color:#fff}
+.g-formula .l{font-size:14px;color:#a1a1a6;margin-top:8px;line-height:1.55;text-align:left}
+.g-formula .l b{color:#fff}
+.g-steps{list-style:none;margin:0;padding:0;counter-reset:st}
+.g-steps li{counter-increment:st;position:relative;background:#1c1c1e;border-radius:16px;padding:14px 14px 14px 56px;margin-bottom:10px}
+.g-steps li:before{content:counter(st);position:absolute;left:14px;top:14px;width:28px;height:28px;border-radius:50%;background:var(--orange);color:#000;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center}
+.g-steps li b.t{display:block;color:#fff;font-size:17px;margin-bottom:3px}
+.g-box{border-radius:16px;padding:14px 16px;margin:12px 0;font-size:15.5px}
+.g-tip{background:rgba(48,209,88,.12);border:1px solid rgba(48,209,88,.35)}
+.g-warn{background:rgba(255,147,2,.12);border:1px solid rgba(255,147,2,.4)}
+.g-box b.h{display:block;margin-bottom:3px;color:#fff}
+.g-list{margin:0 0 12px;padding:0;list-style:none}
+.g-list li{padding:9px 0 9px 26px;position:relative;border-bottom:.5px solid #2c2c2e}
+.g-list li:last-child{border-bottom:0}
+.g-list li:before{content:"";position:absolute;left:4px;top:16px;width:8px;height:8px;border-radius:50%;background:var(--orange)}
+.g-table{width:100%;border-collapse:collapse;background:#1c1c1e;border-radius:14px;overflow:hidden;font-size:15px}
+.g-table td{padding:10px 14px;border-bottom:.5px solid #2c2c2e}
+.g-table tr:last-child td{border-bottom:0}
+.g-table td:last-child{text-align:right}
+.g-ex{background:#0d0d0f;border:1px dashed #3a3a3c;border-radius:16px;padding:14px 16px;font-variant-numeric:tabular-nums;font-size:15.5px;line-height:1.9}
+.g-ex span.r{float:right;color:#fff;font-weight:600}
+/* history */
+#history{z-index:60;background:rgba(0,0,0,.55)}
+#hsheet{position:absolute;left:8px;right:8px;bottom:8px;height:56%;display:flex;flex-direction:column;border-radius:34px;background:rgba(36,36,38,.9);-webkit-backdrop-filter:blur(30px) saturate(1.3);backdrop-filter:blur(30px) saturate(1.3);border:1px solid rgba(255,255,255,.10);box-shadow:0 10px 50px rgba(0,0,0,.6);overflow:hidden;animation:hup .28s ease-out}
+@keyframes hup{from{transform:translateY(60px);opacity:0}}
+.grab{width:36px;height:5px;border-radius:3px;background:#6b6b70;margin:8px auto 0;flex:none}
+#hhead{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 6px;flex:none}
+.hbtn{height:42px;min-width:42px;border-radius:21px;background:rgba(70,70,72,.55);color:#fff;font-size:17px;font-weight:400;padding:0 16px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.06)}
+.hbtn.round{width:42px;padding:0}
+.hbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hbtn.ok{background:#f09a37;color:#ffe45c}
+.hbtn.ok svg{width:22px;height:22px;stroke-width:2.4}
+.hbtn.red{color:#ff5a52}
+#hlist{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:10px}
+.hday{padding:18px 28px 8px;font-size:17px;color:#c5c5ca;font-weight:500}
+.hr{display:flex;align-items:center;padding:0 27px;min-height:80px}
+.hr.sel{background:rgba(255,255,255,.12)}
+.hi{flex:1;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.18);min-width:0}
+.hr:last-child .hi{border-bottom:0}
+.he{color:#8e8e93;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hres{font-size:26px;font-weight:400;margin-top:2px}
+.hc{width:26px;height:26px;border-radius:50%;border:2px solid #6b6b70;margin-right:22px;flex:none;display:flex;align-items:center;justify-content:center}
+.hc.on{background:#8e8e93;border-color:#8e8e93;color:#fff}
+.hc svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <button id="hist" class="tbtn inv" aria-label="Historial">
+      <svg viewBox="0 0 132 132"><circle cx="65.5" cy="65.5" r="29.5" stroke-width="6"/><path d="M64 47V66H50" stroke-width="6"/></svg>
+    </button>
+    <button id="mode" class="tbtn" aria-label="Modo">
+      <svg viewBox="0 0 132 132"><rect x="42" y="32" width="45" height="66" rx="9" fill="currentColor" stroke="none"/><g fill="#121212" stroke="none"><rect x="48" y="38" width="34" height="15" rx="3.5"/><circle cx="52" cy="63" r="4.1"/><circle cx="65" cy="63" r="4.1"/><circle cx="77.5" cy="63" r="4.1"/><circle cx="52" cy="76" r="4.1"/><circle cx="65" cy="76" r="4.1"/><circle cx="77.5" cy="76" r="4.1"/><circle cx="52" cy="88" r="4.1"/><circle cx="65" cy="88" r="4.1"/><circle cx="77.5" cy="88" r="4.1"/></g></svg>
+    </button>
+  </div>
+  <div id="disp">
+    <div id="expr"></div>
+    <div id="res"><span id="resin">0</span></div>
+  </div>
+  <div id="pad"></div>
+</div>
+
+<div id="timers" class="sheet">
+  <div id="tinfo"></div>
+  <div class="tcard" id="cardA"><div class="l" id="lA"></div><div class="v" id="vA"></div></div>
+  <div class="tcard" id="cardB"><div class="l" id="lB"></div><div class="v" id="vB"></div></div>
+  <div id="thint">Mantén pulsado para volver a la calculadora</div>
+</div>
+
+<div id="history" class="sheet"><div id="hsheet"><div class="grab"></div><div id="hhead"></div><div id="hlist"></div></div></div>
+
+<div id="settings" class="sheet pg">
+  <div class="bar"><span></span><b>Ajustes</b><button id="sdone">Listo</button></div>
+  <h1>Ajustes</h1>
+  <div class="grp"><div class="row link" id="s_guide"><div>Guía de la técnica<div class="sub">Cómo se hace el truco, paso a paso, con tus tiempos.</div></div><span class="chev">›</span></div></div>
+  <div id="sbody"></div>
+  <div class="grp">
+    <div class="row"><div>Reloj del dispositivo</div><div class="pv" id="pv_now"></div></div>
+    <div class="row"><div>Minuto objetivo si tocaran ahora</div><div class="pv" id="pv_min"></div></div>
+    <div class="row"><div>Fecha y hora (número final)</div><div class="pv" id="pv_T"></div></div>
+    <div class="row"><div>Ejemplo 1985 × 1992 × 7 = 27.678.840<div class="sub">Número "aleatorio" que se escribiría en ese caso:</div></div><div class="pv" id="pv_N"></div></div>
+  </div>
+  <div class="grp">
+    <div class="row btnrow" id="s_reset">Reiniciar truco</div>
+    <div class="row btnrow" id="s_defaults">Restablecer valores por defecto</div>
+  </div>
+  <div class="note" id="s_note"></div>
+  <div style="height:40px"></div>
+</div>
+
+<div id="guide" class="sheet pg">
+  <div class="bar"><button id="gback">‹ Ajustes</button><b>Guía</b><span style="width:60px"></span></div>
+  <div id="gbody"></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+/* ---------- ajustes ---------- */
+var DEF={offset:30,lock:5,guard:0.6,timers:false,hold:0.7,armHold:2,disarmHold:3,wake:true};
+var cfg=Object.assign({},DEF);
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('mc_cfg')||'{}'));}catch(e){}
+function saveCfg(){try{localStorage.setItem('mc_cfg',JSON.stringify(cfg));}catch(e){}}
+
+/* ---------- estado ---------- */
+var S={expr:[],entry:'0',display:0,just:false,lastOp:null,active:null,hist:[],
+       perform:false,used:false,state:'normal',armedAt:0,P:0,M:0,T:0,N:0};
+try{S.perform=localStorage.getItem('mc_perform')==='1';}catch(e){}
+
+/* ---------- utilidades de formato ---------- */
+function group(ip){return ip.replace(/\B(?=(\d{3})+(?!\d))/g,'.');}
+function fmtEntry(e,res){
+  var neg=e[0]==='-'; if(neg)e=e.slice(1);
+  var p=e.split('.'),r=(res&&p[0].length<=4)?p[0]:group(p[0]);
+  if(e.indexOf('.')>=0)r+=','+p[1];
+  return (neg?'-':'')+r;
+}
+function clean(v){return Number(v.toPrecision(15));}
+function fmtVal(v){
+  if(!isFinite(v)||isNaN(v))return 'Error';
+  if(v===0)return '0';
+  var a=Math.abs(v);
+  if(a>=1e15||a<1e-9){return v.toExponential(8).replace(/\.?0+e/,'e').replace('.',',').replace('e+','e');}
+  var s=String(clean(v));
+  if(s.indexOf('e')>=0)s=v.toFixed(12).replace(/\.?0+$/,'');
+  return fmtEntry(s,true);
+}
+function numOf(e){return parseFloat(e);}
+function evalT(t){
+  var out=[t[0].v],ops=[],i;
+  for(i=1;i<t.length;i+=2){
+    var op=t[i].v,n=t[i+1].v;
+    if(op==='×')out[out.length-1]*=n;
+    else if(op==='÷')out[out.length-1]=n===0?NaN:out[out.length-1]/n;
+    else{ops.push(op);out.push(n);}
+  }
+  var r=out[0];
+  ops.forEach(function(op,j){r=op==='+'?r+out[j+1]:r-out[j+1];});
+  return clean(r);
+}
+
+/* ---------- DOM ---------- */
+var $=function(s){return document.querySelector(s);};
+var padEl=$('#pad'),resin=$('#resin'),resEl=$('#res'),exprEl=$('#expr'),dispEl=$('#disp');
+function sv(inner){return '<svg viewBox="0 0 250 250">'+inner+'</svg>';}
+var IC={
+ plus:sv('<path d="M85.4 124H162.6M124 85.4V162.6" stroke-width="8.8"/>'),
+ minus:sv('<path d="M85.4 125H162.6" stroke-width="8.8"/>'),
+ times:sv('<path d="M94.4 94.4L153.6 153.6M153.6 94.4L94.4 153.6" stroke-width="8.8"/>'),
+ div:sv('<path d="M85.4 123.5H162.6" stroke-width="8.8"/><circle cx="124" cy="93" r="7" fill="currentColor" stroke="none"/><circle cx="124" cy="155" r="7" fill="currentColor" stroke="none"/>'),
+ eq:sv('<path d="M92.4 108.5H155.6M92.4 142H155.6" stroke-width="8.8"/>'),
+ neg:sv('<path d="M78.75 101.5H106.25M92.5 87.75V115.25" stroke-width="7.5"/><path d="M155.25 79.75L93.75 170.25" stroke-width="7.5"/><path d="M142.5 152H170.5" stroke-width="7"/>'),
+ bs:sv('<path d="M105 82.75H154A16.25 16.25 0 0 1 170.25 99V150A16.25 16.25 0 0 1 154 166.25H105L75 129Q67 124.5 75 120Z" stroke-width="7.5"/><path d="M114.2 108.7L145.8 140.3M145.8 108.7L114.2 140.3" stroke-width="8.2"/>'),
+ pct:sv('<ellipse cx="94.5" cy="98.5" rx="14" ry="20" stroke-width="7"/><ellipse cx="154.5" cy="149" rx="14" ry="19.5" stroke-width="7"/><path d="M156.5 77.5L93.5 169.5" stroke-width="7"/>'),
+ comma:sv('<path d="M120.3 153.3H127.7L121.7 177.7H116.3Z" fill="currentColor" stroke-width="1"/>')
+};
+var KEYS=[
+ ['bs','f',IC.bs],['clr','f','AC'],['pct','f',IC.pct],['÷','o',IC.div],
+ ['7','','7'],['8','','8'],['9','','9'],['×','o',IC.times],
+ ['4','','4'],['5','','5'],['6','','6'],['−','o',IC.minus],
+ ['1','','1'],['2','','2'],['3','','3'],['+','o',IC.plus],
+ ['neg','',IC.neg],['0','','0'],['dec','',IC.comma],['eq','o',IC.eq]
+];
+var keyEls={};
+KEYS.forEach(function(k){
+  var b=document.createElement('button');
+  b.className='k '+k[1];b.innerHTML=k[2];b.dataset.k=k[0];
+  padEl.appendChild(b);keyEls[k[0]]=b;
+});
+
+function fit(){
+  var box=dispEl.clientWidth-parseFloat(getComputedStyle(dispEl).paddingLeft)*2;
+  var max=Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--btn'))||0);
+  var btn=keyEls['7'].getBoundingClientRect().width;
+  var size=Math.round(btn*.78);
+  resEl.style.fontSize=size+'px';
+  while(resin.getBoundingClientRect().width>box&&size>26){size-=2;resEl.style.fontSize=size+'px';}
+}
+function fmtTyped(v){var q=String(v);return q.indexOf('e')>=0?fmtVal(v):fmtEntry(q);}
+function exprText(){
+  return S.expr.map(function(x){return x.t==='n'?(x.typed?fmtTyped(x.v):fmtVal(x.v)):x.v;}).join('');
+}
+function render(){
+  var txt=S.entry!==null?fmtEntry(S.entry):fmtVal(S.display);
+  resin.textContent=txt;
+  exprEl.textContent=S.expr.length?exprText():'';
+  var showC=S.entry!==null&&S.entry!=='0'&&!S.just;
+  keyEls.clr.textContent=showC?'C':'AC';
+  ['÷','×','−','+'].forEach(function(o){keyEls[o].classList.toggle('on',S.active===o);});
+  fit();
+}
+
+/* ---------- lógica de calculadora ---------- */
+function blocked(){return S.state==='frozen'||S.state==='timers';}
+function lastIsOp(){var l=S.expr[S.expr.length-1];return l&&l.t==='o';}
+function digits(e){return e.replace(/[^0-9]/g,'').length;}
+
+function pressDigit(d){
+  if(S.just){S.expr=[];S.entry='0';S.just=false;}
+  if(S.entry===null)S.entry='0';
+  if(S.entry==='0')S.entry=d;
+  else if(S.entry==='-0')S.entry='-'+d;
+  else if(digits(S.entry)<15)S.entry+=d;
+  S.active=null;
+}
+function pressDec(){
+  if(S.just){S.expr=[];S.entry='0';S.just=false;}
+  if(S.entry===null)S.entry='0.';
+  else if(S.entry.indexOf('.')<0)S.entry+='.';
+  S.active=null;
+}
+function pressOp(o){
+  if(S.just){S.expr=[{t:'n',v:S.display,typed:false}];S.just=false;S.entry=null;}
+  else if(S.entry!==null){S.expr.push({t:'n',v:numOf(S.entry),typed:true});S.entry=null;}
+  else if(lastIsOp()){S.expr[S.expr.length-1]={t:'o',v:o};S.active=o;return;}
+  S.display=evalT(S.expr);
+  /* gancho del truco */
+  if(o==='+'&&S.perform&&!S.used&&S.state==='normal'&&S.expr.length>=3&&S.expr.some(function(x){return x.v==='×';})&&isFinite(S.display)){
+    S.P=S.display;S.state='armed';S.armedAt=Date.now();
+  }
+  S.expr.push({t:'o',v:o});S.active=o;
+}
+function pressEq(){
+  S.active=null;
+  if(S.entry!==null&&!S.just){
+    if(S.expr.length===0){
+      if(S.lastOp){var r0=evalT([{t:'n',v:numOf(S.entry),typed:true},{t:'o',v:S.lastOp.op},{t:'n',v:S.lastOp.n}]);
+        pushHist(fmtEntry(S.entry)+S.lastOp.op+fmtVal(S.lastOp.n),r0);S.display=r0;S.entry=null;S.just=true;}
+      return;
+    }
+    S.expr.push({t:'n',v:numOf(S.entry),typed:true});S.entry=null;
+  }else if(S.just){
+    if(S.lastOp){var r1=evalT([{t:'n',v:S.display},{t:'o',v:S.lastOp.op},{t:'n',v:S.lastOp.n}]);
+      pushHist(fmtVal(S.display)+S.lastOp.op+fmtVal(S.lastOp.n),r1);S.display=r1;}
+    return;
+  }else if(lastIsOp()){S.expr.pop();}
+  if(!S.expr.length)return;
+  if(S.expr.length>=3){S.lastOp={op:S.expr[S.expr.length-2].v,n:S.expr[S.expr.length-1].v};}
+  var res=evalT(S.expr);
+  pushHist(exprText(),res);
+  S.display=res;S.expr=[];S.entry=null;S.just=true;
+}
+function pushHist(e,r){S.hist.unshift({e:e,r:fmtVal(r),v:r,ts:Date.now()});if(S.hist.length>100)S.hist.pop();saveHist();}
+function pressPct(){
+  var v=S.entry!==null?numOf(S.entry):S.display;
+  if(S.entry===null&&!S.just&&lastIsOp()){/* nada */}
+  var l=S.expr[S.expr.length-1];
+  if(l&&l.t==='o'&&(l.v==='+'||l.v==='−')&&S.expr.length>=2){
+    var base=evalT(S.expr.slice(0,-1));v=clean(base*v/100);
+  }else v=clean(v/100);
+  if(S.just){S.just=false;S.expr=[];}
+  S.entry=String(v);if(S.entry.indexOf('e')>=0)S.entry=v.toFixed(12).replace(/\.?0+$/,'');
+}
+function pressNeg(){
+  if(S.just){S.expr=[];S.entry=String(-S.display);S.just=false;return;}
+  if(S.entry===null){S.entry=String(-S.display);S.active=null;return;}
+  S.entry=S.entry[0]==='-'?S.entry.slice(1):'-'+S.entry;
+}
+function pressBs(){
+  if(S.entry===null||S.just)return;
+  S.entry=S.entry.slice(0,-1);
+  if(S.entry===''||S.entry==='-')S.entry='0';
+}
+function pressClr(){
+  var c=S.entry!==null&&S.entry!=='0'&&!S.just;
+  if(c){S.entry='0';}
+  else{S.expr=[];S.entry='0';S.display=0;S.just=false;S.active=null;S.lastOp=null;}
+}
+function press(k){
+  if(blocked())return;
+  if(/^[0-9]$/.test(k))pressDigit(k);
+  else if(k==='dec')pressDec();
+  else if(k==='eq')pressEq();
+  else if(k==='pct')pressPct();
+  else if(k==='neg')pressNeg();
+  else if(k==='bs')pressBs();
+  else if(k==='clr')pressClr();
+  else pressOp(k);
+  render();
+}
+
+/* ---------- teclas: pulsación ---------- */
+padEl.addEventListener('pointerdown',function(e){
+  var b=e.target.closest('.k');if(!b)return;
+  e.preventDefault();
+  b.classList.add('dn');
+  press(b.dataset.k);
+});
+function release(e){var b=e.target.closest&&e.target.closest('.k');if(b)b.classList.remove('dn');}
+['pointerup','pointercancel','pointerleave'].forEach(function(ev){padEl.addEventListener(ev,release,true);});
+document.addEventListener('pointerup',function(){Object.keys(keyEls).forEach(function(k){keyEls[k].classList.remove('dn');});},true);
+/* deslizar sobre el display borra */
+var sx=null;
+dispEl.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;},{passive:true});
+dispEl.addEventListener('touchend',function(e){
+  if(sx===null)return;var dx=e.changedTouches[0].clientX-sx;sx=null;
+  if(Math.abs(dx)>40&&!blocked()){pressBs();render();}
+},{passive:true});
+document.addEventListener('contextmenu',function(e){e.preventDefault();});
+document.addEventListener('touchmove',function(e){if(!e.target.closest('.pg,#hlist'))e.preventDefault();},{passive:false});
+document.addEventListener('keydown',function(e){
+  var m={'*':'×','x':'×','/':'÷','-':'−','+':'+','Enter':'eq','=':'eq','Backspace':'bs','Escape':'clr','.':'dec',',':'dec','%':'pct'};
+  var k=/^[0-9]$/.test(e.key)?e.key:m[e.key];
+  if(k&&$('#settings').classList.contains('show')===false){e.preventDefault();press(k);}
+});
+
+/* ---------- el truco ---------- */
+function pad2(n){return (n<10?'0':'')+n;}
+function stamp(ms){
+  var d=new Date(ms);
+  return {num:pad2(d.getDate())+pad2(d.getMonth()+1)+pad2(d.getFullYear()%100)+pad2(d.getHours())+pad2(d.getMinutes()),
+          txt:pad2(d.getDate())+'/'+pad2(d.getMonth()+1)+'/'+pad2(d.getFullYear()%100)+' '+pad2(d.getHours())+':'+pad2(d.getMinutes())};
+}
+function plan(t0,P){
+  var M=Math.floor((t0+cfg.offset*1000)/60000)*60000;
+  var st=stamp(M),T=parseInt(st.num,10);
+  return {M:M,T:T,N:T-P,txt:st.txt};
+}
+function trigger(){
+  var t0=Date.now(),p=plan(t0,S.P);
+  S.M=p.M;S.T=p.T;S.N=p.N;S.txtT=p.txt;
+  S.state='frozen';S.used=true;
+  S.entry=String(p.N);S.just=false;S.active=null;
+  render();
+  setTimeout(function(){
+    if(S.state!=='frozen')return;
+    if(cfg.timers)showTimers();else S.state='normal';
+  },Math.max(0,cfg.lock)*1000);
+}
+document.addEventListener('pointerdown',function(e){
+  if(S.state==='armed'&&Date.now()-S.armedAt>cfg.guard*1000){e.preventDefault();e.stopPropagation();trigger();}
+},true);
+
+/* cronómetros */
+var tTimer=null,holdT=null;
+function showTimers(){
+  S.state='timers';
+  $('#timers').classList.add('show');
+  $('#tinfo').innerHTML='Minuto de la revelación<br><b>'+S.txtT+'</b><br>'+String(S.T);
+  tick();clearInterval(tTimer);tTimer=setInterval(tick,50);
+}
+function hideTimers(){
+  clearInterval(tTimer);$('#timers').classList.remove('show');S.state='normal';render();
+}
+function tick(){
+  var now=Date.now(),a=(S.M-now)/1000,b=(S.M+60000-now)/1000;
+  var st=a>0?0:(b>0?1:2);
+  var cA=$('#cardA'),cB=$('#cardB');
+  cA.className='tcard s'+(a>0?0:1);cB.className='tcard s'+(b>0?1:2);
+  $('#lA').textContent=a>0?'FALTAN PARA EL INICIO':'EL MINUTO EMPEZÓ HACE';
+  $('#vA').innerHTML=Math.abs(a).toFixed(1)+'<small>s</small>';
+  $('#lB').textContent=b>0?'FALTAN PARA EL FINAL':'EL MINUTO TERMINÓ HACE';
+  $('#vB').innerHTML=Math.abs(b).toFixed(1)+'<small>s</small>';
+}
+$('#timers').addEventListener('pointerdown',function(){
+  clearTimeout(holdT);holdT=setTimeout(function(){hideTimers();try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}},cfg.hold*1000);
+});
+['pointerup','pointercancel','pointerleave'].forEach(function(ev){$('#timers').addEventListener(ev,function(){clearTimeout(holdT);});});
+
+/* ---------- icono del historial: ajustes / modo actuación ---------- */
+var histBtn=$('#hist'),hp={t:null,fired:false,x:0,y:0};
+function applyPerform(){
+  histBtn.classList.toggle('inv',!S.perform);
+  try{localStorage.setItem('mc_perform',S.perform?'1':'0');}catch(e){}
+}
+function togglePerform(){
+  S.perform=!S.perform;S.used=false;S.state='normal';applyPerform();
+  try{navigator.vibrate&&navigator.vibrate(40);}catch(e){}
+}
+histBtn.addEventListener('pointerdown',function(e){
+  if(S.state==='armed')return;
+  hp.fired=false;hp.x=e.clientX;hp.y=e.clientY;
+  clearTimeout(hp.t);
+  hp.t=setTimeout(function(){hp.fired=true;togglePerform();},(S.perform?cfg.disarmHold:cfg.armHold)*1000);
+});
+histBtn.addEventListener('pointermove',function(e){
+  if(Math.abs(e.clientX-hp.x)>14||Math.abs(e.clientY-hp.y)>14)clearTimeout(hp.t);
+});
+histBtn.addEventListener('pointerup',function(){
+  clearTimeout(hp.t);
+  if(!hp.fired&&!blocked()){S.perform?openHistory():openSettings();}
+  hp.fired=true;
+});
+['pointercancel','pointerleave'].forEach(function(ev){histBtn.addEventListener(ev,function(){clearTimeout(hp.t);});});
+
+var hEdit=false,hSel={};
+function saveHist(){try{localStorage.setItem('mc_hist',JSON.stringify(S.hist.slice(0,100)));}catch(e){}}
+try{var hh=JSON.parse(localStorage.getItem('mc_hist')||'[]');if(Array.isArray(hh))S.hist=hh.filter(function(x){return x&&typeof x.v==='number';});}catch(e){}
+function dayLabel(ts){
+  var d=new Date(ts),n=new Date();
+  var a=new Date(d.getFullYear(),d.getMonth(),d.getDate()),b=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+  var diff=Math.round((b-a)/86400000);
+  if(diff===0)return 'Hoy';if(diff===1)return 'Ayer';
+  return d.toLocaleDateString('es-ES',{day:'numeric',month:'long'});
+}
+var CHECK='<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+var XICON='<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function hbtn(cls,html,fn){var b=document.createElement('button');b.className='hbtn '+cls;b.innerHTML=html;b.addEventListener('click',fn);return b;}
+function renderHist(){
+  var head=$('#hhead'),list=$('#hlist'),st=list.scrollTop;
+  head.innerHTML='';list.innerHTML='';
+  var l=document.createElement('div'),r=document.createElement('div');
+  var n=Object.keys(hSel).length;
+  if(!hEdit){
+    if(S.hist.length)l.appendChild(hbtn('pill','Editar',function(){hEdit=true;hSel={};renderHist();}));
+    r.appendChild(hbtn('round',XICON,closeHist));
+  }else{
+    l.appendChild(hbtn('round ok',CHECK,function(){hEdit=false;hSel={};renderHist();}));
+    r.appendChild(hbtn('pill red',n?('Eliminar ('+n+')'):'Borrar todo',function(){
+      if(n)S.hist=S.hist.filter(function(x,i){return !hSel[i];});else S.hist=[];
+      hSel={};if(!S.hist.length)hEdit=false;saveHist();renderHist();
+    }));
+  }
+  head.appendChild(l);head.appendChild(r);
+  var last=null;
+  S.hist.forEach(function(x,i){
+    var lab=dayLabel(x.ts||Date.now());
+    if(lab!==last){var h=document.createElement('div');h.className='hday';h.textContent=lab;list.appendChild(h);last=lab;}
+    var row=document.createElement('div');row.className='hr'+(hSel[i]?' sel':'');
+    row.innerHTML=(hEdit?'<span class="hc'+(hSel[i]?' on':'')+'">'+(hSel[i]?CHECK:'')+'</span>':'')+'<div class="hi"><div class="he"></div><div class="hres"></div></div>';
+    row.querySelector('.he').textContent=x.e;row.querySelector('.hres').textContent=x.r;
+    row.addEventListener('click',function(){
+      if(hEdit){if(hSel[i])delete hSel[i];else hSel[i]=true;renderHist();}
+      else useHist(x);
+    });
+    list.appendChild(row);
+  });
+  list.scrollTop=st;
+}
+function useHist(x){
+  if(blocked()||!isFinite(x.v))return;
+  if(S.just){S.expr=[];S.just=false;}
+  S.entry=String(x.v);S.active=null;closeHist();render();
+}
+function openHistory(){hEdit=false;hSel={};renderHist();$('#history').classList.add('show');}
+function closeHist(){$('#history').classList.remove('show');hEdit=false;hSel={};}
+$('#history').addEventListener('pointerdown',function(e){if(e.target===this)closeHist();});
+var hy=null;
+$('#hsheet').addEventListener('touchstart',function(e){if(e.target.closest('#hhead,.grab'))hy=e.touches[0].clientY;},{passive:true});
+$('#hsheet').addEventListener('touchend',function(e){if(hy!==null&&e.changedTouches[0].clientY-hy>70)closeHist();hy=null;},{passive:true});
+
+/* ---------- ajustes ---------- */
+var pvT=null,gT=null;
+var SCHEMA=[
+ {g:'El truco',items:[
+  {k:'offset',t:'num',min:0,max:600,step:1,l:'Margen hasta la revelación',s:'Segundos (s) desde el primer toque del espectador hasta el minuto de la revelación.'},
+  {k:'lock',t:'num',min:0,max:60,step:1,l:'Bloqueo tras el primer toque',s:'Segundos (s) que se ignoran los toques mientras el espectador sigue tecleando.'},
+  {k:'guard',t:'num',min:0,max:5,step:0.1,l:'Retardo de seguridad tras el +',s:'Segundos (s) tras pulsar + en los que un toque aún no cuenta como el del espectador.'}
+ ]},
+ {g:'Cronómetros',items:[
+  {k:'timers',t:'bool',l:'Cronómetros para el mago',s:'Tras el bloqueo, muestra los segundos hasta el inicio y el final del minuto exacto.'},
+  {k:'hold',t:'num',min:0.2,max:5,step:0.1,l:'Pulsación para salir de los cronómetros',s:'Segundos (s) manteniendo pulsado para volver a la calculadora.'}
+ ]},
+ {g:'Modo actuación (icono del historial)',items:[
+  {k:'armHold',t:'num',min:0.5,max:10,step:0.5,l:'Pulsación para activarlo',s:'Segundos (s) manteniendo pulsado el icono. Los ajustes se bloquean.'},
+  {k:'disarmHold',t:'num',min:0.5,max:15,step:0.5,l:'Pulsación para desactivarlo',s:'Segundos (s) manteniendo pulsado el icono para volver a los ajustes.'}
+ ]},
+ {g:'Pantalla',items:[
+  {k:'wake',t:'bool',l:'Mantener la pantalla encendida',s:'Evita que el móvil se apague solo mientras la app está abierta.'}
+ ]}
+];
+function buildSettings(){
+  var body=$('#sbody');body.innerHTML='';
+  SCHEMA.forEach(function(g){
+    var grp=document.createElement('div');grp.className='grp';
+    g.items.forEach(function(it){
+      var row=document.createElement('div');row.className='row';
+      var lab='<div>'+it.l+'<div class="sub">'+it.s+'</div></div>';
+      if(it.t==='bool'){
+        row.innerHTML=lab+'<label class="sw"><input type="checkbox" id="c_'+it.k+'"><i></i></label>';
+        grp.appendChild(row);
+        var cb=row.querySelector('input');cb.checked=!!cfg[it.k];
+        cb.addEventListener('change',function(){cfg[it.k]=cb.checked;saveCfg();if(it.k==='wake')wake();updNote();});
+      }else{
+        row.innerHTML=lab+'<input type="number" id="c_'+it.k+'" min="'+it.min+'" max="'+it.max+'" step="'+it.step+'" inputmode="decimal">';
+        grp.appendChild(row);
+        var inp=row.querySelector('input');inp.value=cfg[it.k];
+        inp.addEventListener('input',function(){
+          var v=parseFloat(String(inp.value).replace(',','.'));if(isNaN(v))return;
+          cfg[it.k]=Math.min(it.max,Math.max(it.min,v));saveCfg();updPreview();updNote();
+        });
+      }
+    });
+    var h=document.createElement('div');h.className='note';h.style.cssText='margin:0 30px 6px;text-transform:uppercase;letter-spacing:.04em;font-size:12.5px';h.textContent=g.g;
+    body.appendChild(h);body.appendChild(grp);
+  });
+}
+function nf(n){return String(n).replace('.',',');}
+function updNote(){
+  $('#s_note').textContent='Para actuar: mantén pulsado '+nf(cfg.armHold)+' s el icono del historial (arriba a la izquierda). Se vuelve normal y los ajustes se bloquean. Para volver a este menú: mantenlo pulsado '+nf(cfg.disarmHold)+' s.';
+}
+function updPreview(){
+  var now=Date.now(),p=plan(now,1985*1992*7),d=new Date(now);
+  $('#pv_now').textContent=pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds());
+  $('#pv_min').textContent=p.txt;
+  $('#pv_T').textContent=group(String(p.T));
+  $('#pv_N').textContent=group(String(p.N));
+}
+function openSettings(){buildSettings();updNote();updPreview();clearInterval(pvT);pvT=setInterval(updPreview,500);$('#settings').classList.add('show');}
+function closeSettings(){clearInterval(pvT);closeGuide();$('#settings').classList.remove('show');}
+$('#sdone').addEventListener('click',closeSettings);
+$('#s_reset').addEventListener('click',function(){S.used=false;S.state='normal';S.expr=[];S.entry='0';S.display=0;S.just=false;S.active=null;render();closeSettings();});
+$('#s_defaults').addEventListener('click',function(){Object.keys(DEF).forEach(function(k){cfg[k]=DEF[k];});saveCfg();buildSettings();updNote();updPreview();wake();});
+
+/* ---------- guía de la técnica ---------- */
+function V(x){return '<b class="dv">'+x+'</b>';}
+function SS(n){return V(nf(n)+' s');}
+function exampleHTML(){
+  var now=Date.now(),P=1985*1992*7,p=plan(now,P),d=new Date(now);
+  return 'Si el espectador tocara ahora ('+V(pad2(d.getHours())+':'+pad2(d.getMinutes())+':'+pad2(d.getSeconds()))+'):<br>'+
+   'Minuto de la revelación<span class="r">'+p.txt+'</span><br>'+
+   'T (fecha y hora)<span class="r">'+group(String(p.T))+'</span><br>'+
+   'P = 1985 × 1992 × 7<span class="r">'+group(String(P))+'</span><br>'+
+   'N = T − P (el "aleatorio")<span class="r">'+group(String(p.N))+'</span><br>'+
+   'P + N<span class="r">'+group(String(P+p.N))+'</span>';
+}
+function guideHTML(){
+  var st=stamp(Date.now()),h='';
+  h+='<div class="g-hero"><div class="g-kicker">GUÍA DE LA TÉCNICA</div><h2>Un número "al azar" que es la hora del final del show</h2><p>Un espectador teclea un número sin mirar. Cuando todos lo suman, aparece la fecha y la hora exactas de la revelación.</p></div>';
+  h+='<div class="g-note">Los valores en '+V('naranja')+' cambian solos cuando modificas algo en los ajustes.</div>';
+
+  h+='<h3><i>1</i>El efecto</h3>';
+  h+='<p>Pides a varios espectadores dos años (cumpleaños, un viaje, una fecha importante…) y un número de <b>una sola cifra</b>. Tú y el público los multiplicáis en vuestras calculadoras y compruebas que todo el mundo tiene exactamente el mismo resultado.</p>';
+  h+='<p>Después pulsas «+» y un espectador teclea, sin mirar, un número «aleatorio». Lo dicta en voz alta, el público lo teclea en sus calculadoras y pulsa «=». Todos obtienen una cifra de 10 dígitos que resulta ser <b>la fecha y la hora exactas</b> del final de la actuación.</p>';
+
+  h+='<h3><i>2</i>El secreto</h3>';
+  h+='<p>El número «aleatorio» no lo elige nadie: lo calcula la app con una simple resta.</p>';
+  h+='<div class="g-formula"><div class="f">N = T − P</div><div class="l"><b>P</b> · el resultado de la multiplicación. La app lo memoriza en cuanto pulsas «+».<br><b>T</b> · fecha y hora del minuto de la revelación, en formato <b>DDMMAAHHMM</b>. Por ejemplo, '+V(st.txt.replace(' ',' a las '))+' se convierte en '+V(st.num)+'.<br><b>N</b> · el número «aleatorio» que se teclea.</div></div>';
+  h+='<p>Cuando el público calcula <b>P + N</b>, el resultado es T, siempre.</p>';
+  h+='<div class="g-box g-tip"><b class="h">Por qué una sola cifra al final</b>Con una cifra, P nunca pasa de unos 37 millones (2026 × 2026 × 9) y T nunca baja de unos 101 millones (01/01/26 a las 00:00). Así N sale siempre positivo, en cualquier fecha del año.</div>';
+
+  h+='<h3><i>3</i>Antes de actuar</h3><ul class="g-list">';
+  h+='<li><b>Reloj automático.</b> En Ajustes del iPhone › General › Fecha y hora, activa «Ajustar automáticamente». La app usa la hora local del móvil.</li>';
+  h+='<li><b>Instalada en pantalla de inicio.</b> Ábrela en Safari, pulsa Compartir y «Añadir a pantalla de inicio». Así se abre a pantalla completa.</li>';
+  h+='<li><b>Revisa los ajustes.</b> Se abren tocando el icono del reloj (arriba a la izquierda), que se ve con los colores invertidos mientras no estás actuando.</li>';
+  h+='<li><b>Activa el modo actuación.</b> Mantén pulsado '+SS(cfg.armHold)+' ese icono. Recupera su color normal y los ajustes quedan bloqueados; si alguien lo toca, abre un historial como el de una calculadora real.</li>';
+  h+='<li><b>Para volver a los ajustes,</b> mantén pulsado el icono '+SS(cfg.disarmHold)+'.</li></ul>';
+
+  h+='<h3><i>4</i>Paso a paso</h3><ol class="g-steps">';
+  h+='<li><b class="t">Multiplicación</b>Pide dos años y un número de una cifra (1 a 9). Teclea, por ejemplo, 1985 × 1992 × 7. El público hace lo mismo. Comprueba que todos tienen el mismo resultado (27.678.840 en este ejemplo).</li>';
+  h+='<li><b class="t">Pulsa «+»</b>La pantalla sigue viéndose como una calculadora normal. La app ha memorizado P y queda preparada.</li>';
+  h+='<li><b class="t">Primer toque del espectador</b>Pide a un espectador que teclee un número al azar sin mirar la pantalla y dale la vuelta al móvil si hace falta. Su primer toque, pasados '+SS(cfg.guard)+' desde el «+», marca el instante de referencia.</li>';
+  h+='<li><b class="t">La app calcula</b>En ese instante elige el minuto que contiene «primer toque + '+SS(cfg.offset)+'», calcula N = T − P y lo muestra ya escrito, como si lo hubiera tecleado el espectador.</li>';
+  h+='<li><b class="t">Bloqueo</b>Durante '+SS(cfg.lock)+' la pantalla ignora todos los toques, para que el espectador siga tecleando sin alterar nada.</li>';
+  h+= cfg.timers
+    ? '<li><b class="t">Cronómetros (solo para ti)</b>Terminado el bloqueo aparecen dos cuentas atrás: los segundos hasta el inicio y hasta el final del minuto de la revelación. Cuando quieras volver, mantén pulsado '+SS(cfg.hold)+' en cualquier parte de la pantalla. La calculadora vuelve con el número a la vista.</li>'
+    : '<li><b class="t">Vuelta a la calculadora</b>Terminado el bloqueo, la calculadora vuelve sola a la normalidad con el número a la vista. Los cronómetros están '+V('desactivados')+' (puedes activarlos en los ajustes).</li>';
+  h+='<li><b class="t">Dictado</b>El espectador lee el número «aleatorio» y el público lo teclea en sus calculadoras detrás del «+». Pulsan «=».</li>';
+  h+='<li><b class="t">Revelación</b>Todos ven T. Esa cifra es el minuto de la revelación, así que el final de tu show tiene que caer dentro de ese minuto.</li></ol>';
+
+  h+='<h3><i>5</i>Los cronómetros</h3>';
+  h+= cfg.timers
+    ? '<p>Estás en modo '+V('con cronómetros')+'. Verás dos tarjetas: <b>«Faltan para el inicio»</b> y <b>«Faltan para el final»</b>, con décimas de segundo. El número es azul antes de que empiece el minuto, verde mientras está en curso y rojo cuando ya ha pasado. Así sabes cuánto margen tienes para llegar a la revelación.</p>'
+    : '<p>Ahora están '+V('desactivados')+'. Si los activas, entre el bloqueo y la vuelta a la calculadora verás cuántos segundos faltan para el inicio y para el final del minuto exacto de la revelación.</p>';
+
+  h+='<h3><i>6</i>Detalles que conviene cuidar</h3><ul class="g-list">';
+  h+='<li><b>El margen ('+SS(cfg.offset)+').</b> Es el tiempo que calculas entre el primer toque y la revelación. Dictar y teclear 10 dígitos suele llevar más de lo que parece, así que ensáyalo con cronómetro y ajusta el valor.</li>';
+  h+='<li><b>Redondeo al minuto.</b> Solo cuentan los minutos: si el primer toque ocurre a las 17:49:50 y el margen es de 30 s, el minuto objetivo es el 17:50.</li>';
+  h+='<li><b>Dígitos.</b> T y N tienen 10 dígitos. En un iPhone la cifra se reduce de tamaño al pasar de 9, pero se acepta. Prueba con las calculadoras que usará el público.</li>';
+  h+='<li><b>Una vez por activación.</b> El truco se dispara una sola vez. Para repetirlo, usa «Reiniciar truco» en los ajustes, o desactiva y vuelve a activar el modo actuación.</li>';
+  h+='<li><b>Sin modo actuación</b> la calculadora es completamente normal: «+» no hace nada especial.</li>';
+  h+='<li><b>Pantalla encendida:</b> '+(cfg.wake?V('activado'):V('desactivado'))+'. Si tu iPhone la apaga sola en las apps instaladas, alarga el bloqueo automático en Ajustes del iPhone.</li></ul>';
+  h+='<div class="g-box g-warn"><b class="h">Ten a mano la hora real</b>Los cronómetros usan el reloj del móvil. Si el reloj con el que presentas la revelación (un reloj, otro móvil, una tele) va desfasado, el minuto no coincidirá.</div>';
+
+  h+='<h3><i>7</i>Tus ajustes actuales</h3><table class="g-table">';
+  [['Margen hasta la revelación',SS(cfg.offset)],['Bloqueo tras el primer toque',SS(cfg.lock)],['Retardo de seguridad tras el «+»',SS(cfg.guard)],
+   ['Cronómetros',cfg.timers?V('activados'):V('desactivados')],['Pulsación para salir de cronómetros',SS(cfg.hold)],
+   ['Pulsación para activar el modo actuación',SS(cfg.armHold)],['Pulsación para desactivarlo',SS(cfg.disarmHold)],['Pantalla encendida',cfg.wake?V('sí'):V('no')]
+  ].forEach(function(r){h+='<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';});
+  h+='</table>';
+
+  h+='<h3><i>8</i>Ejemplo en vivo</h3><div class="g-ex" id="gex">'+exampleHTML()+'</div>';
+  return h;
+}
+function openGuide(){$('#gbody').innerHTML=guideHTML();$('#guide').scrollTop=0;$('#guide').classList.add('show');clearInterval(gT);gT=setInterval(function(){var e=$('#gex');if(e)e.innerHTML=exampleHTML();},1000);}
+function closeGuide(){clearInterval(gT);$('#guide').classList.remove('show');}
+$('#s_guide').addEventListener('click',openGuide);
+$('#gback').addEventListener('click',closeGuide);
+
+/* ---------- pantalla encendida + arranque ---------- */
+var wl=null;
+function wake(){try{if(!cfg.wake){if(wl){wl.release();wl=null;}return;}if(navigator.wakeLock&&document.visibilityState==='visible')navigator.wakeLock.request('screen').then(function(l){wl=l;}).catch(function(){});}catch(e){}}
+document.addEventListener('visibilitychange',wake);
+document.addEventListener('pointerdown',wake,{once:true});
+window.addEventListener('resize',fit);
+window.addEventListener('orientationchange',function(){setTimeout(fit,200);});
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
+applyPerform();render();wake();
+window.__S=S;window.__cfg=cfg;window.__plan=plan;
+})();
+</script>
+</body>
+</html>
