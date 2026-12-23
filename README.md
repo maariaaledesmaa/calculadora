@@ -14,17 +14,6 @@ Es una calculadora completamente funcional: operaciones básicas con precedencia
 
 Conviene tener activado **Ajustes › General › Fecha y hora › Ajustar automáticamente**, porque la app usa la hora local del dispositivo.
 
-## Ajustes
-
-El **Modo práctica** es un tutorial en tiempo real sobre la propia calculadora: indica qué tecla tocar y explica qué pasa en cada paso. No guarda nada en el historial.
-
-Los cronómetros aparecen encima de la operación (inicio a la izquierda, final a la derecha) y se ocultan pulsando en cualquier parte (la duración se elige en ajustes; con 0 basta un toque). En ajustes también se puede mostrar entre ellos el minuto de la revelación.
-
-
-El icono del reloj (arriba a la izquierda) abre los ajustes cuando la app está en modo normal. Allí se configuran los tiempos, los cronómetros y la pantalla, y hay un botón para volver a los valores por defecto.
-
-La **Guía de la técnica** está dentro de la propia app, en el primer apartado de los ajustes. Sus valores se actualizan con lo que configures.
-
 ## Estructura
 
 | Archivo | Para qué sirve |
@@ -50,4 +39,4 @@ Si cambias `index.html`, sube también el número de versión de la caché en `s
 ## Notas
 
 - Todo el almacenamiento (ajustes e historial) es local, en el propio dispositivo. No hay servidor ni se envía ningún dato.
-- Hecha para uso en espectáculos de magia. No es una réplica oficial ni está afiliada a Apple; el icono de la app es propio.
+- No es una réplica oficial ni está afiliada a Apple; el icono de la app es propio.
