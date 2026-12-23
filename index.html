@@ -28,7 +28,9 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 html,body{margin:0;height:100%;background:#000;color:#fff;font-family:var(--font);overflow:hidden;overscroll-behavior:none;touch-action:manipulation;position:fixed;width:100%}
 button{font-family:inherit;border:0;padding:0;margin:0;color:inherit;background:none;outline:none}
-#app{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:var(--sat);padding-bottom:calc(var(--sab) + 28px)}
+#app{position:absolute;inset:0;display:flex;flex-direction:column;padding-top:var(--sat);padding-bottom:max(var(--sab),14px)}
+/* en la app instalada, iOS puede dejar 100% más corto que la pantalla */
+@media (display-mode:standalone){html,body{height:100vh}}
 #top{height:44px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 var(--pad)}
 .tbtn{width:44px;height:44px;border-radius:50%;display:block;position:relative;background:#121212;border:1px solid rgba(255,255,255,.12);color:var(--wht);transition:background .25s,color .25s,border-color .25s}
 .tbtn svg{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
@@ -747,6 +749,25 @@ window.addEventListener('resize',fit);
 window.addEventListener('orientationchange',function(){setTimeout(fit,200);});
 if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}
 applyPerform();render();wake();
+
+/* ---------- iconos propios: si existe icon0-*.png se usa en lugar de icon-*.png ---------- */
+(function(){
+  var own={};
+  Promise.all(['180','192','512'].map(function(n){return new Promise(function(ok){
+    var i=new Image();i.onload=function(){own[n]='icon0-'+n+'.png';ok();};i.onerror=ok;i.src='icon0-'+n+'.png';
+  });})).then(function(){
+    if(own['180'])$('link[rel="apple-touch-icon"]').href=own['180'];
+    if(own['192'])$('link[rel="icon"]').href=own['192'];
+    if(!own['192']&&!own['512'])return;
+    var link=$('link[rel="manifest"]');
+    fetch(link.href).then(function(r){return r.json();}).then(function(m){
+      var abs=function(u){return new URL(u,location.href).href;};
+      m.start_url=abs(m.start_url);m.scope=abs(m.scope);
+      m.icons.forEach(function(ic){var n=ic.sizes.split('x')[0];ic.src=abs(own[n]||ic.src);});
+      link.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/manifest+json'}));
+    }).catch(function(){});
+  });
+})();
 window.__S=S;window.__cfg=cfg;window.__plan=plan;
 })();
 </script>
