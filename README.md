@@ -2,7 +2,7 @@
 
 Calculadora con el aspecto y el comportamiento de la calculadora del iPhone, pensada para instalarse como **PWA** y abrirse a pantalla completa, sin barras del navegador y sin conexión.
 
-Es una calculadora completamente funcional: operaciones básicas con precedencia, porcentaje, cambio de signo, borrado deslizando sobre el display e historial editable (Editar, Eliminar, Borrar todo), con las mismas medidas, colores y símbolos que la original.
+Es una calculadora completamente funcional: operaciones básicas con precedencia (también pulsando = entre ellas), porcentaje, cambio de signo, borrado deslizando sobre el display e historial editable (Editar, Eliminar, Borrar todo), con las mismas medidas, colores y símbolos que la original.
 
 > **Web:** https://maariaaledesmaa.github.io/calculadora/
 
@@ -15,6 +15,11 @@ Es una calculadora completamente funcional: operaciones básicas con precedencia
 Conviene tener activado **Ajustes › General › Fecha y hora › Ajustar automáticamente**, porque la app usa la hora local del dispositivo.
 
 ## Ajustes
+
+El **Modo práctica** es un tutorial en tiempo real sobre la propia calculadora: indica qué tecla tocar y explica qué pasa en cada paso. No guarda nada en el historial.
+
+Los cronómetros aparecen encima de la operación (inicio a la izquierda, final a la derecha) y se ocultan pulsando en cualquier parte (la duración se elige en ajustes; con 0 basta un toque). En ajustes también se puede mostrar entre ellos el minuto de la revelación.
+
 
 El icono del reloj (arriba a la izquierda) abre los ajustes cuando la app está en modo normal. Allí se configuran los tiempos, los cronómetros y la pantalla, y hay un botón para volver a los valores por defecto.
 

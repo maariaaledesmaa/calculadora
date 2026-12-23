@@ -1,0 +1,540 @@
+From 2e0dbcadf4655d9dfa6d45a22434079dca1d2a14 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 17:09:33 +0000
+Subject: [PATCH 1/2] igual entre operaciones, cronometros discretos y modo
+ practica
+
+---
+ README.md  |   7 ++-
+ index.html | 176 +++++++++++++++++++++++++++++++++++------------------
+ sw.js      |   2 +-
+ 3 files changed, 123 insertions(+), 62 deletions(-)
+
+diff --git a/README.md b/README.md
+index d2eb9d5..92b5cc1 100644
+--- a/README.md
++++ b/README.md
+@@ -2,7 +2,7 @@
+ 
+ Calculadora con el aspecto y el comportamiento de la calculadora del iPhone, pensada para instalarse como **PWA** y abrirse a pantalla completa, sin barras del navegador y sin conexión.
+ 
+-Es una calculadora completamente funcional: operaciones básicas con precedencia, porcentaje, cambio de signo, borrado deslizando sobre el display e historial editable (Editar, Eliminar, Borrar todo), con las mismas medidas, colores y símbolos que la original.
++Es una calculadora completamente funcional: operaciones básicas con precedencia (también pulsando = entre ellas), porcentaje, cambio de signo, borrado deslizando sobre el display e historial editable (Editar, Eliminar, Borrar todo), con las mismas medidas, colores y símbolos que la original.
+ 
+ > **Web:** https://maariaaledesmaa.github.io/calculadora/
+ 
+@@ -16,6 +16,11 @@ Conviene tener activado **Ajustes › General › Fecha y hora › Ajustar autom
+ 
+ ## Ajustes
+ 
++El **Modo práctica** es un tutorial en tiempo real sobre la propia calculadora: indica qué tecla tocar y explica qué pasa en cada paso. No guarda nada en el historial.
++
++Los cronómetros aparecen encima de la operación (inicio a la izquierda, final a la derecha) y se ocultan manteniéndolos pulsados.
++
++
+ El icono del reloj (arriba a la izquierda) abre los ajustes cuando la app está en modo normal. Allí se configuran los tiempos, los cronómetros y la pantalla, y hay un botón para volver a los valores por defecto.
+ 
+ La **Guía de la técnica** está dentro de la propia app, en el primer apartado de los ajustes. Sus valores se actualizan con lo que configures.
+diff --git a/index.html b/index.html
+index fe2ff6e..745ebdf 100644
+--- a/index.html
++++ b/index.html
+@@ -48,17 +48,24 @@ button{font-family:inherit;border:0;padding:0;margin:0;color:inherit;background:
+ .k svg{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+ .sheet{position:fixed;inset:0;background:#000;display:none;z-index:50;font-family:var(--font)}
+ .sheet.show{display:block}
+-/* timers */
+-#timers{z-index:80;padding:calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px);flex-direction:column}
+-#timers.show{display:flex}
+-#tinfo{text-align:center;color:#8e8e93;font-size:16px;line-height:1.5;margin-bottom:14px}
+-#tinfo b{color:#fff;font-weight:600;font-size:22px}
+-.tcard{flex:1;border-radius:22px;background:#1c1c1e;display:flex;flex-direction:column;align-items:center;justify-content:center;margin-bottom:14px;transition:background .3s}
+-.tcard .l{font-size:15px;letter-spacing:.12em;color:#8e8e93;font-weight:600}
+-.tcard .v{font-size:min(22vw,110px);font-weight:200;font-variant-numeric:tabular-nums;margin-top:6px}
+-.tcard .v small{font-size:.32em;font-weight:400;color:#8e8e93;margin-left:6px}
+-.tcard.s0 .v{color:#0a84ff}.tcard.s1 .v{color:#30d158}.tcard.s2 .v{color:#ff453a}
+-#thint{text-align:center;color:#555;font-size:14px}
++/* cronómetros y práctica, sobre la operación */
++#disp{position:relative}
++#hud{position:absolute;top:4px;left:var(--pad);right:var(--pad);max-height:calc(100% - var(--btn) - 8px);display:flex;flex-direction:column;gap:6px}
++#chrono{display:none;justify-content:space-between;flex:none;padding:0 4px}
++#chrono.show{display:flex}
++#chrono div{font-size:11px;color:#55555a;min-width:84px}
++#chrono div+div{text-align:right}
++#chrono b{display:block;font-size:21px;font-weight:300;font-variant-numeric:tabular-nums}
++#chrono .s0 b{color:#62798f}#chrono .s1 b{color:#678570}#chrono .s2 b{color:#8f6663}
++#coach{display:none;min-height:0;overflow-y:auto;background:#161618;border:1px solid #2c2c2e;border-radius:14px;padding:9px 12px;font-size:13px;line-height:1.35;color:#b9b9bf}
++#coach b{color:#fff;font-weight:600}
++#coach .acts{display:flex;justify-content:space-between;margin-top:6px}
++#coach button{color:var(--orange);font-size:13px;font-weight:600;padding:3px 0}
++body.practice #coach{display:block}
++body.practice{--btn:min(calc((100vw - 2*var(--pad) - 3*var(--gap))/4), calc((100vh - 380px - var(--sat) - var(--sab))/5.1))}
++@supports (height:100dvh){body.practice{--btn:min(calc((100vw - 2*var(--pad) - 3*var(--gap))/4), calc((100dvh - 380px - var(--sat) - var(--sab))/5.1))}}
++.k.hint,.tbtn.hint{outline:2px solid var(--wht);outline-offset:2px;animation:hint 1.2s ease-in-out infinite}
++@keyframes hint{50%{outline-color:transparent}}
+ /* settings */
+ .pg{background:#000;overflow-y:auto;-webkit-overflow-scrolling:touch}
+ #guide{z-index:58}
+@@ -151,25 +158,23 @@ button{font-family:inherit;border:0;padding:0;margin:0;color:inherit;background:
+     </button>
+   </div>
+   <div id="disp">
++    <div id="hud">
++      <div id="chrono"><div id="cA"><span>inicio</span><b></b></div><div id="cB"><span>final</span><b></b></div></div>
++      <div id="coach"></div>
++    </div>
+     <div id="expr"></div>
+     <div id="res"><span id="resin">0</span></div>
+   </div>
+   <div id="pad"></div>
+ </div>
+ 
+-<div id="timers" class="sheet">
+-  <div id="tinfo"></div>
+-  <div class="tcard" id="cardA"><div class="l" id="lA"></div><div class="v" id="vA"></div></div>
+-  <div class="tcard" id="cardB"><div class="l" id="lB"></div><div class="v" id="vB"></div></div>
+-  <div id="thint">Mantén pulsado para volver a la calculadora</div>
+-</div>
+-
+ <div id="history" class="sheet"><div id="hsheet"><div class="grab"></div><div id="hhead"></div><div id="hlist"></div></div></div>
+ 
+ <div id="settings" class="sheet pg">
+   <div class="bar"><span></span><b>Ajustes</b><button id="sdone">Listo</button></div>
+   <h1>Ajustes</h1>
+   <div class="grp"><div class="row link" id="s_guide"><div>Guía de la técnica<div class="sub">Cómo se hace el truco, paso a paso, con tus tiempos.</div></div><span class="chev">›</span></div></div>
++  <div class="grp"><div class="row link" id="s_practice"><div>Modo práctica<div class="sub">Tutorial en tiempo real sobre la calculadora: qué tocar, para qué sirve y qué va a pasar.</div></div><span class="chev">›</span></div></div>
+   <div id="sbody"></div>
+   <div class="grp">
+     <div class="row"><div>Reloj del dispositivo</div><div class="pv" id="pv_now"></div></div>
+@@ -200,7 +205,7 @@ try{Object.assign(cfg,JSON.parse(localStorage.getItem('mc_cfg')||'{}'));}catch(e
+ function saveCfg(){try{localStorage.setItem('mc_cfg',JSON.stringify(cfg));}catch(e){}}
+ 
+ /* ---------- estado ---------- */
+-var S={expr:[],entry:'0',display:0,just:false,lastOp:null,active:null,hist:[],
++var S={expr:[],entry:'0',display:0,just:false,lastOp:null,active:null,mul:false,hist:[],
+        perform:false,used:false,state:'normal',armedAt:0,P:0,M:0,T:0,N:0};
+ try{S.perform=localStorage.getItem('mc_perform')==='1';}catch(e){}
+ 
+@@ -285,15 +290,16 @@ function render(){
+   keyEls.clr.textContent=showC?'C':'AC';
+   ['÷','×','−','+'].forEach(function(o){keyEls[o].classList.toggle('on',S.active===o);});
+   fit();
++  coach();
+ }
+ 
+ /* ---------- lógica de calculadora ---------- */
+-function blocked(){return S.state==='frozen'||S.state==='timers';}
++function blocked(){return S.state==='frozen';}
+ function lastIsOp(){var l=S.expr[S.expr.length-1];return l&&l.t==='o';}
+ function digits(e){return e.replace(/[^0-9]/g,'').length;}
+ 
+ function pressDigit(d){
+-  if(S.just){S.expr=[];S.entry='0';S.just=false;}
++  if(S.just){S.mul=false;S.expr=[];S.entry='0';S.just=false;}
+   if(S.entry===null)S.entry='0';
+   if(S.entry==='0')S.entry=d;
+   else if(S.entry==='-0')S.entry='-'+d;
+@@ -301,18 +307,19 @@ function pressDigit(d){
+   S.active=null;
+ }
+ function pressDec(){
+-  if(S.just){S.expr=[];S.entry='0';S.just=false;}
++  if(S.just){S.mul=false;S.expr=[];S.entry='0';S.just=false;}
+   if(S.entry===null)S.entry='0.';
+   else if(S.entry.indexOf('.')<0)S.entry+='.';
+   S.active=null;
+ }
++function hasMul(){return S.mul||S.expr.some(function(x){return x.v==='×';});}
+ function pressOp(o){
+   if(S.just){S.expr=[{t:'n',v:S.display,typed:false}];S.just=false;S.entry=null;}
+   else if(S.entry!==null){S.expr.push({t:'n',v:numOf(S.entry),typed:true});S.entry=null;}
+   else if(lastIsOp()){S.expr[S.expr.length-1]={t:'o',v:o};S.active=o;return;}
+   S.display=evalT(S.expr);
+   /* gancho del truco */
+-  if(o==='+'&&S.perform&&!S.used&&S.state==='normal'&&S.expr.length>=3&&S.expr.some(function(x){return x.v==='×';})&&isFinite(S.display)){
++  if(o==='+'&&(S.perform||S.practice)&&!S.used&&S.state==='normal'&&hasMul()&&isFinite(S.display)){
+     S.P=S.display;S.state='armed';S.armedAt=Date.now();
+   }
+   S.expr.push({t:'o',v:o});S.active=o;
+@@ -321,23 +328,24 @@ function pressEq(){
+   S.active=null;
+   if(S.entry!==null&&!S.just){
+     if(S.expr.length===0){
+-      if(S.lastOp){var r0=evalT([{t:'n',v:numOf(S.entry),typed:true},{t:'o',v:S.lastOp.op},{t:'n',v:S.lastOp.n}]);
++      if(S.lastOp){S.mul=S.lastOp.op==='×';var r0=evalT([{t:'n',v:numOf(S.entry),typed:true},{t:'o',v:S.lastOp.op},{t:'n',v:S.lastOp.n}]);
+         pushHist(fmtEntry(S.entry)+S.lastOp.op+fmtVal(S.lastOp.n),r0);S.display=r0;S.entry=null;S.just=true;}
+       return;
+     }
+     S.expr.push({t:'n',v:numOf(S.entry),typed:true});S.entry=null;
+   }else if(S.just){
+-    if(S.lastOp){var r1=evalT([{t:'n',v:S.display},{t:'o',v:S.lastOp.op},{t:'n',v:S.lastOp.n}]);
++    if(S.lastOp){S.mul=S.mul||S.lastOp.op==='×';var r1=evalT([{t:'n',v:S.display},{t:'o',v:S.lastOp.op},{t:'n',v:S.lastOp.n}]);
+       pushHist(fmtVal(S.display)+S.lastOp.op+fmtVal(S.lastOp.n),r1);S.display=r1;}
+     return;
+   }else if(lastIsOp()){S.expr.pop();}
+   if(!S.expr.length)return;
+   if(S.expr.length>=3){S.lastOp={op:S.expr[S.expr.length-2].v,n:S.expr[S.expr.length-1].v};}
++  S.mul=hasMul();
+   var res=evalT(S.expr);
+   pushHist(exprText(),res);
+   S.display=res;S.expr=[];S.entry=null;S.just=true;
+ }
+-function pushHist(e,r){S.hist.unshift({e:e,r:fmtVal(r),v:r,ts:Date.now()});if(S.hist.length>100)S.hist.pop();saveHist();}
++function pushHist(e,r){if(S.practice)return;S.hist.unshift({e:e,r:fmtVal(r),v:r,ts:Date.now()});if(S.hist.length>100)S.hist.pop();saveHist();}
+ function pressPct(){
+   var v=S.entry!==null?numOf(S.entry):S.display;
+   if(S.entry===null&&!S.just&&lastIsOp()){/* nada */}
+@@ -361,7 +369,7 @@ function pressBs(){
+ function pressClr(){
+   var c=S.entry!==null&&S.entry!=='0'&&!S.just;
+   if(c){S.entry='0';}
+-  else{S.expr=[];S.entry='0';S.display=0;S.just=false;S.active=null;S.lastOp=null;}
++  else{S.expr=[];S.entry='0';S.display=0;S.just=false;S.active=null;S.lastOp=null;S.mul=false;}
+ }
+ function press(k){
+   if(blocked())return;
+@@ -419,40 +427,88 @@ function trigger(){
+   S.state='frozen';S.used=true;
+   S.entry=String(p.N);S.just=false;S.active=null;
+   render();
+-  setTimeout(function(){
++  clearTimeout(lockT);
++  lockT=setTimeout(function(){
+     if(S.state!=='frozen')return;
+-    if(cfg.timers)showTimers();else S.state='normal';
++    S.state='normal';
++    if(cfg.timers||S.practice)showTimers();
++    render();
+   },Math.max(0,cfg.lock)*1000);
+ }
+ document.addEventListener('pointerdown',function(e){
++  if(e.target.closest&&e.target.closest('#coach'))return;
+   if(S.state==='armed'&&Date.now()-S.armedAt>cfg.guard*1000){e.preventDefault();e.stopPropagation();trigger();}
+ },true);
+ 
+ /* cronómetros */
+-var tTimer=null,holdT=null;
+-function showTimers(){
+-  S.state='timers';
+-  $('#timers').classList.add('show');
+-  $('#tinfo').innerHTML='Minuto de la revelación<br><b>'+S.txtT+'</b><br>'+String(S.T);
+-  tick();clearInterval(tTimer);tTimer=setInterval(tick,50);
+-}
+-function hideTimers(){
+-  clearInterval(tTimer);$('#timers').classList.remove('show');S.state='normal';render();
+-}
++var tTimer=null,holdT=null,lockT=null,chronoEl=$('#chrono');
++function showTimers(){chronoEl.classList.add('show');tick();clearInterval(tTimer);tTimer=setInterval(tick,100);}
++function hideTimers(){clearInterval(tTimer);chronoEl.classList.remove('show');}
+ function tick(){
+   var now=Date.now(),a=(S.M-now)/1000,b=(S.M+60000-now)/1000;
+-  var st=a>0?0:(b>0?1:2);
+-  var cA=$('#cardA'),cB=$('#cardB');
+-  cA.className='tcard s'+(a>0?0:1);cB.className='tcard s'+(b>0?1:2);
+-  $('#lA').textContent=a>0?'FALTAN PARA EL INICIO':'EL MINUTO EMPEZÓ HACE';
+-  $('#vA').innerHTML=Math.abs(a).toFixed(1)+'<small>s</small>';
+-  $('#lB').textContent=b>0?'FALTAN PARA EL FINAL':'EL MINUTO TERMINÓ HACE';
+-  $('#vB').innerHTML=Math.abs(b).toFixed(1)+'<small>s</small>';
+-}
+-$('#timers').addEventListener('pointerdown',function(){
+-  clearTimeout(holdT);holdT=setTimeout(function(){hideTimers();try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}},cfg.hold*1000);
++  function put(id,v,cls){var el=$(id);el.className='s'+cls;el.querySelector('b').textContent=(v>0?'':'+')+nf(Math.abs(v).toFixed(1));}
++  put('#cA',a,a>0?0:1);put('#cB',b,b>0?1:2);
++}
++chronoEl.addEventListener('pointerdown',function(){
++  clearTimeout(holdT);holdT=setTimeout(function(){hideTimers();coach();try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}},cfg.hold*1000);
++});
++['pointerup','pointercancel','pointerleave'].forEach(function(ev){chronoEl.addEventListener(ev,function(){clearTimeout(holdT);});});
++
++function resetTrick(){
++  clearTimeout(lockT);hideTimers();
++  S.used=false;S.state='normal';S.expr=[];S.entry='0';S.display=0;S.just=false;S.active=null;S.lastOp=null;S.mul=false;
++}
++
++/* ---------- modo práctica ---------- */
++var intro=0;
++var INTRO=[
++ ['Los iconos de arriba','El <b>reloj</b> abre los ajustes. En una actuación, mantenerlo pulsado activa el modo actuación, y un toque corto enseña un historial normal. El icono de la derecha es solo decorativo. En la práctica no hace falta activar nada.','hist'],
++ ['La pantalla y las teclas','Funciona como una calculadora normal. Puedes pulsar <b>=</b> entre operaciones, borrar deslizando el dedo sobre el número y usar <b>AC</b> para empezar de cero.','clr']
++];
++function startPractice(){
++  closeSettings();resetTrick();S.practice=true;intro=0;
++  document.body.classList.add('practice');render();
++}
++function stopPractice(){
++  if(!S.practice)return;
++  S.practice=false;document.body.classList.remove('practice');resetTrick();render();
++}
++function lesson(){
++  if(intro<INTRO.length)return INTRO[intro];
++  if(S.state==='frozen')return ['Bloqueo: '+nf(cfg.lock)+' s','La app ha calculado el «número al azar» (fecha y hora − resultado) y ya lo muestra. Ahora <b>ignora todos los toques</b>, así el espectador puede seguir tecleando sin estropear nada.'];
++  if(S.state==='armed')return ['Turno del espectador','Resultado memorizado: <b>'+fmtVal(S.P)+'</b>. Pasados '+nf(cfg.guard)+' s, <b>el próximo toque en cualquier sitio</b> dispara el truco. Toca cualquier tecla sin mirar.'];
++  if(S.used){
++    if(S.just)return ['La revelación','<b>'+fmtVal(S.display)+'</b> se lee como día, mes, año, hora y minuto: <b>'+S.txtT+'</b>. Tu número final debe revelarse dentro de ese minuto.'];
++    var c=chronoEl.classList.contains('show')?'Arriba: a la izquierda el tiempo hasta que <b>empiece</b> ese minuto y a la derecha hasta que <b>termine</b> (con + ya ha pasado). Mantén pulsado sobre ellos '+nf(cfg.hold)+' s para ocultarlos. '+(cfg.timers?'':'En una actuación están desactivados en tus ajustes. '):'';
++    return ['Dicta y suma','El público teclea ese número y pulsáis <b>=</b>. '+c,'eq'];
++  }
++  var typed=S.entry!==null&&S.entry!=='0'&&!S.just;
++  if(S.just&&S.mul)return ['Resultado: '+fmtVal(S.display),'Todos deben tener lo mismo. Si falta la cifra final, pulsa <b>×</b>. Si ya está, pulsa <b>+</b>: la app lo memorizará en secreto.','+'];
++  if(hasMul()){
++    if(!typed)return ['Siguiente número','Teclea el segundo año (p. ej. 1992) o, si ya van dos, <b>una sola cifra</b> del 1 al 9.'];
++    if(S.entry.length===1)return ['Cifra final puesta','Pulsa <b>=</b> para enseñar el resultado, o directamente <b>+</b> para memorizarlo.','eq'];
++    return ['Segundo año','Cuando lo termines pulsa <b>×</b> (o <b>=</b> para ver el resultado parcial).','×'];
++  }
++  if(S.just||S.expr.length&&S.expr[S.expr.length-1].v!=='×')return ['Volvamos al principio','El truco empieza multiplicando. Pulsa <b>AC</b>.','clr'];
++  if(S.expr.length)return ['Segundo año','Teclea el segundo año, por ejemplo <b>1992</b>.'];
++  if(typed)return ['Primer año','Cuando lo termines, pulsa <b>×</b>.','×'];
++  return ['Primer año','Pide un año al público y tecléalo, por ejemplo <b>1985</b>.'];
++}
++function coach(){
++  Object.keys(keyEls).forEach(function(k){keyEls[k].classList.remove('hint');});
++  $('#hist').classList.remove('hint');
++  if(!S.practice)return;
++  var l=lesson();
++  if(l[2])(l[2]==='hist'?$('#hist'):keyEls[l[2]]).classList.add('hint');
++  $('#coach').innerHTML='<b>'+l[0]+'</b><br>'+l[1]+'<div class="acts"><button data-a="exit">Salir de la práctica</button><button data-a="'+(intro<INTRO.length?'next">Siguiente':'again">Empezar de nuevo')+'</button></div>';
++}
++$('#coach').addEventListener('click',function(e){
++  var a=e.target.dataset.a;if(!a)return;
++  if(a==='exit')return stopPractice();
++  if(a==='next')intro++;else resetTrick();
++  render();
+ });
+-['pointerup','pointercancel','pointerleave'].forEach(function(ev){$('#timers').addEventListener(ev,function(){clearTimeout(holdT);});});
++$('#s_practice').addEventListener('click',startPractice);
+ 
+ /* ---------- icono del historial: ajustes / modo actuación ---------- */
+ var histBtn=$('#hist'),hp={t:null,fired:false,x:0,y:0};
+@@ -461,7 +517,7 @@ function applyPerform(){
+   try{localStorage.setItem('mc_perform',S.perform?'1':'0');}catch(e){}
+ }
+ function togglePerform(){
+-  S.perform=!S.perform;S.used=false;S.state='normal';applyPerform();
++  stopPractice();S.perform=!S.perform;S.used=false;S.state='normal';hideTimers();applyPerform();render();
+   try{navigator.vibrate&&navigator.vibrate(40);}catch(e){}
+ }
+ histBtn.addEventListener('pointerdown',function(e){
+@@ -526,7 +582,7 @@ function renderHist(){
+ }
+ function useHist(x){
+   if(blocked()||!isFinite(x.v))return;
+-  if(S.just){S.expr=[];S.just=false;}
++  if(S.just){S.expr=[];S.just=false;S.mul=false;}
+   S.entry=String(x.v);S.active=null;closeHist();render();
+ }
+ function openHistory(){hEdit=false;hSel={};renderHist();$('#history').classList.add('show');}
+@@ -545,8 +601,8 @@ var SCHEMA=[
+   {k:'guard',t:'num',min:0,max:5,step:0.1,l:'Retardo de seguridad tras el +',s:'Segundos (s) tras pulsar + en los que un toque aún no cuenta como el del espectador.'}
+  ]},
+  {g:'Cronómetros',items:[
+-  {k:'timers',t:'bool',l:'Cronómetros para el mago',s:'Tras el bloqueo, muestra los segundos hasta el inicio y el final del minuto exacto.'},
+-  {k:'hold',t:'num',min:0.2,max:5,step:0.1,l:'Pulsación para salir de los cronómetros',s:'Segundos (s) manteniendo pulsado para volver a la calculadora.'}
++  {k:'timers',t:'bool',l:'Cronómetros para el mago',s:'Tras el bloqueo, muestra sobre la operación los segundos hasta el inicio y el final del minuto exacto.'},
++  {k:'hold',t:'num',min:0.2,max:5,step:0.1,l:'Pulsación para ocultar los cronómetros',s:'Segundos (s) manteniendo pulsado sobre los cronómetros para ocultarlos.'}
+  ]},
+  {g:'Modo actuación (icono del historial)',items:[
+   {k:'armHold',t:'num',min:0.5,max:10,step:0.5,l:'Pulsación para activarlo',s:'Segundos (s) manteniendo pulsado el icono. Los ajustes se bloquean.'},
+@@ -593,10 +649,10 @@ function updPreview(){
+   $('#pv_T').textContent=group(String(p.T));
+   $('#pv_N').textContent=group(String(p.N));
+ }
+-function openSettings(){buildSettings();updNote();updPreview();clearInterval(pvT);pvT=setInterval(updPreview,500);$('#settings').classList.add('show');}
++function openSettings(){stopPractice();buildSettings();updNote();updPreview();clearInterval(pvT);pvT=setInterval(updPreview,500);$('#settings').classList.add('show');}
+ function closeSettings(){clearInterval(pvT);closeGuide();$('#settings').classList.remove('show');}
+ $('#sdone').addEventListener('click',closeSettings);
+-$('#s_reset').addEventListener('click',function(){S.used=false;S.state='normal';S.expr=[];S.entry='0';S.display=0;S.just=false;S.active=null;render();closeSettings();});
++$('#s_reset').addEventListener('click',function(){resetTrick();render();closeSettings();});
+ $('#s_defaults').addEventListener('click',function(){Object.keys(DEF).forEach(function(k){cfg[k]=DEF[k];});saveCfg();buildSettings();updNote();updPreview();wake();});
+ 
+ /* ---------- guía de la técnica ---------- */
+@@ -635,19 +691,19 @@ function guideHTML(){
+ 
+   h+='<h3><i>4</i>Paso a paso</h3><ol class="g-steps">';
+   h+='<li><b class="t">Multiplicación</b>Pide dos años y un número de una cifra (1 a 9). Teclea, por ejemplo, 1985 × 1992 × 7. El público hace lo mismo. Comprueba que todos tienen el mismo resultado (27.678.840 en este ejemplo).</li>';
+-  h+='<li><b class="t">Pulsa «+»</b>La pantalla sigue viéndose como una calculadora normal. La app ha memorizado P y queda preparada.</li>';
++  h+='<li><b class="t">Pulsa «+»</b>Puedes pulsar «=» entre las multiplicaciones: el truco sigue funcionando. La pantalla sigue viéndose como una calculadora normal. La app ha memorizado P y queda preparada.</li>';
+   h+='<li><b class="t">Primer toque del espectador</b>Pide a un espectador que teclee un número al azar sin mirar la pantalla y dale la vuelta al móvil si hace falta. Su primer toque, pasados '+SS(cfg.guard)+' desde el «+», marca el instante de referencia.</li>';
+   h+='<li><b class="t">La app calcula</b>En ese instante elige el minuto que contiene «primer toque + '+SS(cfg.offset)+'», calcula N = T − P y lo muestra ya escrito, como si lo hubiera tecleado el espectador.</li>';
+   h+='<li><b class="t">Bloqueo</b>Durante '+SS(cfg.lock)+' la pantalla ignora todos los toques, para que el espectador siga tecleando sin alterar nada.</li>';
+   h+= cfg.timers
+-    ? '<li><b class="t">Cronómetros (solo para ti)</b>Terminado el bloqueo aparecen dos cuentas atrás: los segundos hasta el inicio y hasta el final del minuto de la revelación. Cuando quieras volver, mantén pulsado '+SS(cfg.hold)+' en cualquier parte de la pantalla. La calculadora vuelve con el número a la vista.</li>'
++    ? '<li><b class="t">Cronómetros (solo para ti)</b>Terminado el bloqueo aparecen encima de la operación dos cuentas atrás discretas: hasta el inicio (izquierda) y hasta el final (derecha) del minuto de la revelación. La calculadora sigue funcionando. Para ocultarlas, mantén pulsado sobre ellas '+SS(cfg.hold)+'.</li>'
+     : '<li><b class="t">Vuelta a la calculadora</b>Terminado el bloqueo, la calculadora vuelve sola a la normalidad con el número a la vista. Los cronómetros están '+V('desactivados')+' (puedes activarlos en los ajustes).</li>';
+   h+='<li><b class="t">Dictado</b>El espectador lee el número «aleatorio» y el público lo teclea en sus calculadoras detrás del «+». Pulsan «=».</li>';
+   h+='<li><b class="t">Revelación</b>Todos ven T. Esa cifra es el minuto de la revelación, así que el final de tu show tiene que caer dentro de ese minuto.</li></ol>';
+ 
+   h+='<h3><i>5</i>Los cronómetros</h3>';
+   h+= cfg.timers
+-    ? '<p>Estás en modo '+V('con cronómetros')+'. Verás dos tarjetas: <b>«Faltan para el inicio»</b> y <b>«Faltan para el final»</b>, con décimas de segundo. El número es azul antes de que empiece el minuto, verde mientras está en curso y rojo cuando ya ha pasado. Así sabes cuánto margen tienes para llegar a la revelación.</p>'
++    ? '<p>Estás en modo '+V('con cronómetros')+'. Verás dos cifras pequeñas, <b>inicio</b> y <b>final</b>, con décimas de segundo. Son azul apagado antes de que empiece el minuto, verde mientras está en curso y rojizo cuando ya ha pasado (con un + delante). Así sabes cuánto margen tienes para llegar a la revelación.</p>'
+     : '<p>Ahora están '+V('desactivados')+'. Si los activas, entre el bloqueo y la vuelta a la calculadora verás cuántos segundos faltan para el inicio y para el final del minuto exacto de la revelación.</p>';
+ 
+   h+='<h3><i>6</i>Detalles que conviene cuidar</h3><ul class="g-list">';
+@@ -661,7 +717,7 @@ function guideHTML(){
+ 
+   h+='<h3><i>7</i>Tus ajustes actuales</h3><table class="g-table">';
+   [['Margen hasta la revelación',SS(cfg.offset)],['Bloqueo tras el primer toque',SS(cfg.lock)],['Retardo de seguridad tras el «+»',SS(cfg.guard)],
+-   ['Cronómetros',cfg.timers?V('activados'):V('desactivados')],['Pulsación para salir de cronómetros',SS(cfg.hold)],
++   ['Cronómetros',cfg.timers?V('activados'):V('desactivados')],['Pulsación para ocultar cronómetros',SS(cfg.hold)],
+    ['Pulsación para activar el modo actuación',SS(cfg.armHold)],['Pulsación para desactivarlo',SS(cfg.disarmHold)],['Pantalla encendida',cfg.wake?V('sí'):V('no')]
+   ].forEach(function(r){h+='<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>';});
+   h+='</table>';
+diff --git a/sw.js b/sw.js
+index 0608f51..9f7c43f 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,4 +1,4 @@
+-var CACHE='calc-v3';
++var CACHE='calc-v4';
+ var FILES=['./','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+ self.addEventListener('install',function(e){
+   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(FILES);}).then(function(){return self.skipWaiting();}));
+-- 
+2.43.0
+
+
+From 698639833b655789c783a9ba2dce1834d15cbda1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 23 Dec 2026 17:15:42 +0000
+Subject: [PATCH 2/2] ocultar cronometros al pulsar y minuto opcional
+
+---
+ README.md  |  2 +-
+ index.html | 36 ++++++++++++++++++++++--------------
+ sw.js      |  2 +-
+ 3 files changed, 24 insertions(+), 16 deletions(-)
+
+diff --git a/README.md b/README.md
+index 92b5cc1..fb9ef14 100644
+--- a/README.md
++++ b/README.md
+@@ -18,7 +18,7 @@ Conviene tener activado **Ajustes › General › Fecha y hora › Ajustar autom
+ 
+ El **Modo práctica** es un tutorial en tiempo real sobre la propia calculadora: indica qué tecla tocar y explica qué pasa en cada paso. No guarda nada en el historial.
+ 
+-Los cronómetros aparecen encima de la operación (inicio a la izquierda, final a la derecha) y se ocultan manteniéndolos pulsados.
++Los cronómetros aparecen encima de la operación (inicio a la izquierda, final a la derecha) y se ocultan pulsando en cualquier parte (la duración se elige en ajustes; con 0 basta un toque). En ajustes también se puede mostrar entre ellos el minuto de la revelación.
+ 
+ 
+ El icono del reloj (arriba a la izquierda) abre los ajustes cuando la app está en modo normal. Allí se configuran los tiempos, los cronómetros y la pantalla, y hay un botón para volver a los valores por defecto.
+diff --git a/index.html b/index.html
+index 745ebdf..cff665a 100644
+--- a/index.html
++++ b/index.html
+@@ -53,6 +53,7 @@ button{font-family:inherit;border:0;padding:0;margin:0;color:inherit;background:
+ #hud{position:absolute;top:4px;left:var(--pad);right:var(--pad);max-height:calc(100% - var(--btn) - 8px);display:flex;flex-direction:column;gap:6px}
+ #chrono{display:none;justify-content:space-between;flex:none;padding:0 4px}
+ #chrono.show{display:flex}
++#chrono p{margin:0;align-self:center;text-align:center;font-size:11px;line-height:1.4;color:#6e6e73}
+ #chrono div{font-size:11px;color:#55555a;min-width:84px}
+ #chrono div+div{text-align:right}
+ #chrono b{display:block;font-size:21px;font-weight:300;font-variant-numeric:tabular-nums}
+@@ -159,7 +160,7 @@ body.practice{--btn:min(calc((100vw - 2*var(--pad) - 3*var(--gap))/4), calc((100
+   </div>
+   <div id="disp">
+     <div id="hud">
+-      <div id="chrono"><div id="cA"><span>inicio</span><b></b></div><div id="cB"><span>final</span><b></b></div></div>
++      <div id="chrono"><div id="cA"><span>inicio</span><b></b></div><p id="tinfo"></p><div id="cB"><span>final</span><b></b></div></div>
+       <div id="coach"></div>
+     </div>
+     <div id="expr"></div>
+@@ -199,7 +200,7 @@ body.practice{--btn:min(calc((100vw - 2*var(--pad) - 3*var(--gap))/4), calc((100
+ (function(){
+ 'use strict';
+ /* ---------- ajustes ---------- */
+-var DEF={offset:30,lock:5,guard:0.6,timers:false,hold:0.7,armHold:2,disarmHold:3,wake:true};
++var DEF={offset:30,lock:5,guard:0.6,timers:false,tinfo:false,hold:0.7,armHold:2,disarmHold:3,wake:true};
+ var cfg=Object.assign({},DEF);
+ try{Object.assign(cfg,JSON.parse(localStorage.getItem('mc_cfg')||'{}'));}catch(e){}
+ function saveCfg(){try{localStorage.setItem('mc_cfg',JSON.stringify(cfg));}catch(e){}}
+@@ -294,7 +295,7 @@ function render(){
+ }
+ 
+ /* ---------- lógica de calculadora ---------- */
+-function blocked(){return S.state==='frozen';}
++function blocked(){return S.state==='frozen'||S.state==='timers';}
+ function lastIsOp(){var l=S.expr[S.expr.length-1];return l&&l.t==='o';}
+ function digits(e){return e.replace(/[^0-9]/g,'').length;}
+ 
+@@ -399,7 +400,7 @@ var sx=null;
+ dispEl.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;},{passive:true});
+ dispEl.addEventListener('touchend',function(e){
+   if(sx===null)return;var dx=e.changedTouches[0].clientX-sx;sx=null;
+-  if(Math.abs(dx)>40&&!blocked()){pressBs();render();}
++  if(Math.abs(dx)>40&&!eaten&&!blocked()){pressBs();render();}
+ },{passive:true});
+ document.addEventListener('contextmenu',function(e){e.preventDefault();});
+ document.addEventListener('touchmove',function(e){if(!e.target.closest('.pg,#hlist'))e.preventDefault();},{passive:false});
+@@ -442,17 +443,23 @@ document.addEventListener('pointerdown',function(e){
+ 
+ /* cronómetros */
+ var tTimer=null,holdT=null,lockT=null,chronoEl=$('#chrono');
+-function showTimers(){chronoEl.classList.add('show');tick();clearInterval(tTimer);tTimer=setInterval(tick,100);}
+-function hideTimers(){clearInterval(tTimer);chronoEl.classList.remove('show');}
++function showTimers(){S.state='timers';$('#tinfo').innerHTML=cfg.tinfo?S.txtT+'<br>'+group(String(S.T)):'';chronoEl.classList.add('show');tick();clearInterval(tTimer);tTimer=setInterval(tick,100);}
++function hideTimers(){clearTimeout(holdT);if(S.state==='timers')S.state='normal';clearInterval(tTimer);chronoEl.classList.remove('show');}
+ function tick(){
+   var now=Date.now(),a=(S.M-now)/1000,b=(S.M+60000-now)/1000;
+   function put(id,v,cls){var el=$(id);el.className='s'+cls;el.querySelector('b').textContent=(v>0?'':'+')+nf(Math.abs(v).toFixed(1));}
+   put('#cA',a,a>0?0:1);put('#cB',b,b>0?1:2);
+ }
+-chronoEl.addEventListener('pointerdown',function(){
+-  clearTimeout(holdT);holdT=setTimeout(function(){hideTimers();coach();try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}},cfg.hold*1000);
+-});
+-['pointerup','pointercancel','pointerleave'].forEach(function(ev){chronoEl.addEventListener(ev,function(){clearTimeout(holdT);});});
++var eaten=false;
++function dismiss(){hideTimers();coach();try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}}
++document.addEventListener('pointerdown',function(e){
++  eaten=false;
++  if(S.state!=='timers'||(e.target.closest&&e.target.closest('#coach')))return;
++  e.preventDefault();e.stopPropagation();eaten=true;hp.fired=true;
++  clearTimeout(holdT);
++  if(cfg.hold>0)holdT=setTimeout(dismiss,cfg.hold*1000);else dismiss();
++},true);
++['pointerup','pointercancel'].forEach(function(ev){document.addEventListener(ev,function(){clearTimeout(holdT);},true);});
+ 
+ function resetTrick(){
+   clearTimeout(lockT);hideTimers();
+@@ -479,8 +486,8 @@ function lesson(){
+   if(S.state==='armed')return ['Turno del espectador','Resultado memorizado: <b>'+fmtVal(S.P)+'</b>. Pasados '+nf(cfg.guard)+' s, <b>el próximo toque en cualquier sitio</b> dispara el truco. Toca cualquier tecla sin mirar.'];
+   if(S.used){
+     if(S.just)return ['La revelación','<b>'+fmtVal(S.display)+'</b> se lee como día, mes, año, hora y minuto: <b>'+S.txtT+'</b>. Tu número final debe revelarse dentro de ese minuto.'];
+-    var c=chronoEl.classList.contains('show')?'Arriba: a la izquierda el tiempo hasta que <b>empiece</b> ese minuto y a la derecha hasta que <b>termine</b> (con + ya ha pasado). Mantén pulsado sobre ellos '+nf(cfg.hold)+' s para ocultarlos. '+(cfg.timers?'':'En una actuación están desactivados en tus ajustes. '):'';
+-    return ['Dicta y suma','El público teclea ese número y pulsáis <b>=</b>. '+c,'eq'];
++    var c=chronoEl.classList.contains('show')?'Arriba: a la izquierda el tiempo hasta que <b>empiece</b> ese minuto y a la derecha hasta que <b>termine</b> (con + ya ha pasado). Para ocultarlos '+(cfg.hold>0?'mantén pulsado '+nf(cfg.hold)+' s':'toca')+' en cualquier parte. '+(cfg.timers?'':'En una actuación están desactivados en tus ajustes. '):'';
++    return ['Dicta y suma',c+'El público teclea ese número y pulsáis <b>=</b>.',S.state==='timers'?null:'eq'];
+   }
+   var typed=S.entry!==null&&S.entry!=='0'&&!S.just;
+   if(S.just&&S.mul)return ['Resultado: '+fmtVal(S.display),'Todos deben tener lo mismo. Si falta la cifra final, pulsa <b>×</b>. Si ya está, pulsa <b>+</b>: la app lo memorizará en secreto.','+'];
+@@ -602,7 +609,8 @@ var SCHEMA=[
+  ]},
+  {g:'Cronómetros',items:[
+   {k:'timers',t:'bool',l:'Cronómetros para el mago',s:'Tras el bloqueo, muestra sobre la operación los segundos hasta el inicio y el final del minuto exacto.'},
+-  {k:'hold',t:'num',min:0.2,max:5,step:0.1,l:'Pulsación para ocultar los cronómetros',s:'Segundos (s) manteniendo pulsado sobre los cronómetros para ocultarlos.'}
++  {k:'tinfo',t:'bool',l:'Mostrar el minuto de la revelación',s:'Fecha, hora y número final, en pequeño entre los dos cronómetros.'},
++  {k:'hold',t:'num',min:0,max:5,step:0.1,l:'Pulsación para ocultar los cronómetros',s:'Segundos (s) manteniendo pulsado en cualquier parte. Con 0 basta un toque.'}
+  ]},
+  {g:'Modo actuación (icono del historial)',items:[
+   {k:'armHold',t:'num',min:0.5,max:10,step:0.5,l:'Pulsación para activarlo',s:'Segundos (s) manteniendo pulsado el icono. Los ajustes se bloquean.'},
+@@ -696,7 +704,7 @@ function guideHTML(){
+   h+='<li><b class="t">La app calcula</b>En ese instante elige el minuto que contiene «primer toque + '+SS(cfg.offset)+'», calcula N = T − P y lo muestra ya escrito, como si lo hubiera tecleado el espectador.</li>';
+   h+='<li><b class="t">Bloqueo</b>Durante '+SS(cfg.lock)+' la pantalla ignora todos los toques, para que el espectador siga tecleando sin alterar nada.</li>';
+   h+= cfg.timers
+-    ? '<li><b class="t">Cronómetros (solo para ti)</b>Terminado el bloqueo aparecen encima de la operación dos cuentas atrás discretas: hasta el inicio (izquierda) y hasta el final (derecha) del minuto de la revelación. La calculadora sigue funcionando. Para ocultarlas, mantén pulsado sobre ellas '+SS(cfg.hold)+'.</li>'
++    ? '<li><b class="t">Cronómetros (solo para ti)</b>Terminado el bloqueo aparecen encima de la operación dos cuentas atrás discretas: hasta el inicio (izquierda) y hasta el final (derecha) del minuto de la revelación. Para ocultarlas, '+(cfg.hold>0?'mantén pulsado '+SS(cfg.hold):'da un toque')+' en cualquier parte; hasta entonces las teclas no responden.</li>'
+     : '<li><b class="t">Vuelta a la calculadora</b>Terminado el bloqueo, la calculadora vuelve sola a la normalidad con el número a la vista. Los cronómetros están '+V('desactivados')+' (puedes activarlos en los ajustes).</li>';
+   h+='<li><b class="t">Dictado</b>El espectador lee el número «aleatorio» y el público lo teclea en sus calculadoras detrás del «+». Pulsan «=».</li>';
+   h+='<li><b class="t">Revelación</b>Todos ven T. Esa cifra es el minuto de la revelación, así que el final de tu show tiene que caer dentro de ese minuto.</li></ol>';
+diff --git a/sw.js b/sw.js
+index 9f7c43f..7e67349 100644
+--- a/sw.js
++++ b/sw.js
+@@ -1,4 +1,4 @@
+-var CACHE='calc-v4';
++var CACHE='calc-v5';
+ var FILES=['./','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png'];
+ self.addEventListener('install',function(e){
+   e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(FILES);}).then(function(){return self.skipWaiting();}));
+-- 
+2.43.0
+
